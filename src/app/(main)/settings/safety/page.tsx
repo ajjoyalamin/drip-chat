@@ -1,0 +1,80 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { safeNext } from "@/components/auth/safe-next";
+import { AdultToggle, AdultVerification } from "@/components/settings/safety-settings";
+import { SETTINGS_FRAME, SettingsCard, SettingsPage, SettingsSkeleton } from "@/components/settings/settings-shell";
+import { HIDDEN_ADULT_PAGE_TITLE } from "@/lib/adult-content";
+import { canStartAdultVerification, VERIFY_RESULTS, type VerifyResult } from "@/lib/identity/policy";
+import { activeIdentityProvider } from "@/lib/identity/providers";
+import { requireUser } from "@/lib/session";
+import { isAdultContentVisible } from "@/lib/settings";
+
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  // 성인 콘텐츠를 숨기는 중에는 브라우저 제목에도 세이프티 필터를 남기지 않는다.
+  return { title: (await isAdultContentVisible()) ? "세이프티 필터" : HIDDEN_ADULT_PAGE_TITLE };
+}
+
+/** 제목·설명도 숨김 여부를 확인한 뒤 그린다(숨기는 중이면 첫 화면에도 세이프티 필터 안내가 나오지 않는다). */
+export default function SafetySettingsPage(props: PageProps<"/settings/safety">) {
+  return (
+    <Suspense
+      fallback={
+        <div className={SETTINGS_FRAME}>
+          <SettingsSkeleton />
+        </div>
+      }
+    >
+      <SafetyContent searchParams={props.searchParams} />
+    </Suspense>
+  );
+}
+
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
+async function SafetyContent({ searchParams }: { searchParams: PageProps<"/settings/safety">["searchParams"] }) {
+  const me = await requireUser("/settings/safety");
+  // 사이트가 성인 콘텐츠를 숨기는 중에는 성인 인증·성인작 보기 메뉴가 없는 것으로 보인다.
+  if (!me.adultContentVisible) notFound();
+  const sp = await searchParams;
+  const verify = first(sp.verify);
+  const result = (VERIFY_RESULTS as readonly string[]).includes(verify ?? "") ? (verify as VerifyResult) : null;
+  // 성인 화면에서 넘어왔으면 인증을 마친 뒤 그 화면으로 돌아갈 수 있게 한다.
+  const next = safeNext(first(sp.next));
+  const backTo = next === "/" || next.startsWith("/settings/safety") ? null : next;
+  const provider = activeIdentityProvider();
+
+  return (
+    <SettingsPage
+      title="세이프티 필터"
+      description="세이프티 필터가 켜져 있으면 성인 캐릭터와 민감한 콘텐츠가 목록과 검색에 보이지 않아요."
+    >
+      <AdultToggle initial={me.showAdult} adultVerified={me.adultVerified} />
+      <SettingsCard title="성인 인증" description="성인 캐릭터와 대화하려면 휴대폰 본인확인으로 만 19세 이상임을 확인해야 해요. 1년마다 다시 확인해요.">
+        <AdultVerification
+          verified={me.adultVerified}
+          verifiedAt={me.adultVerifiedAt?.toISOString() ?? null}
+          until={me.adultVerifiedUntil?.toISOString() ?? null}
+          canStart={canStartAdultVerification(me.adultVerifiedAt)}
+          available={Boolean(provider)}
+          providerLabel={provider?.label ?? null}
+          result={result}
+          backTo={backTo}
+          returnTo={backTo ? `/settings/safety?next=${encodeURIComponent(backTo)}` : "/settings/safety"}
+        />
+      </SettingsCard>
+      <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
+        성인 캐릭터는 청소년유해매체물로서 「정보통신망 이용촉진 및 정보보호 등에 관한 법률」 및 「청소년 보호법」에 따라 19세
+        미만의 청소년이 이용할 수 없어요. 휴대폰으로 만 19세 이상인지와 중복 인증 여부를 확인해요. 성인 인증을 마치면
+        작품 제작과 현금 정산을 위한 본인인증도 인정해요. 인증에 사용한 이름·생년월일·휴대폰 번호는 저장하지 않아요. 자세한 내용은{" "}
+        <Link href="/policy/youth" className="underline underline-offset-2 hover:text-foreground">
+          청소년 보호 정책
+        </Link>
+        에서 확인할 수 있어요.
+      </p>
+    </SettingsPage>
+  );
+}

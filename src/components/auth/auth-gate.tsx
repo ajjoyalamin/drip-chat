@@ -1,0 +1,136 @@
+import { headers } from "next/headers";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { christmasCoupon } from "@/components/events/gift-offer";
+import { Skeleton } from "@/components/ui/skeleton";
+import { auth, authProviders } from "@/lib/auth";
+import { POINT_NAME, SIGNUP_BONUS, SIGNUP_BONUS_DAYS } from "@/lib/config";
+import { liveEvents } from "@/lib/event-catalog";
+import { findEvent } from "@/lib/events";
+import { mailEnabled } from "@/lib/mail";
+import { getSetting } from "@/lib/settings";
+import { getCurrentUser, getPendingWithdrawal } from "@/lib/session";
+import { authCharacter } from "./auth-character";
+import { authBrowser, couponTarget } from "./auth-entry";
+import { authErrorMessage } from "./auth-error";
+import { AuthShell, AuthSwitch } from "./auth-shell";
+import { LoginForm } from "./login-form";
+import { safeNext, withNext } from "./safe-next";
+import { SignupForm } from "./signup-form";
+import { SocialAuth } from "./social-auth";
+import { SocialSignupForm } from "./social-signup-form";
+
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** 동의 화면에서도 주소에 임의로 붙인 next보다 서버가 확인한 복귀 경로를 우선한다. */
+export async function AuthGate({ mode, searchParams }: { mode: "login" | "signup"; searchParams: SearchParams }) {
+  const params = await searchParams;
+  const destinationPath = safeNext(params.next);
+  if (await getPendingWithdrawal()) redirect("/withdrawal");
+  if (await getCurrentUser()) {
+    // 외부 브라우저가 이미 로그인 상태여도 방을 임의로 생성하지 않고 원래 장면을 선택해 둔다.
+    const resumed = typeof params.scene === "string" ? await authCharacter(destinationPath, params.scene) : null;
+    redirect(resumed?.resumedDetailPath ?? destinationPath);
+  }
+  let error = Array.isArray(params.error) ? params.error[0] : params.error;
+  if (mode === "login" && typeof params.signup === "string") {
+    const signup = params.signup;
+    const pending = await auth.api.getPendingSocialSignup({ headers: await headers(), query: { signup } });
+    if (pending) {
+      const destination = safeNext(pending.next);
+      return (
+        <AuthShell character={await authCharacter(destination)}>
+          <SocialSignupForm key={signup} signup={signup} {...pending} next={destination}>
+            <AuthIntro mode="consent" next={destination} />
+          </SocialSignupForm>
+        </AuthShell>
+      );
+    }
+    error = "SOCIAL_SIGNUP_EXPIRED";
+  }
+  const authOrigin = process.env.BETTER_AUTH_URL ? new URL(process.env.BETTER_AUTH_URL).origin : undefined;
+  const ua = authProviders.google || authProviders.kakao ? (await headers()).get("user-agent") : null;
+  const browser = authBrowser(ua, error ? undefined : params.open, authProviders);
+  const character = await authCharacter(destinationPath, params.scene);
+  const next = character?.resumedChatPath ?? destinationPath;
+  const signupHref = withNext("/signup", next);
+  const loginHref = withNext("/login", next);
+  return (
+    <AuthShell character={character}>
+      <div className="flex flex-col gap-4">
+        <AuthSwitch mode={mode} signupHref={signupHref} loginHref={loginHref} />
+        <AuthIntro mode={mode} next={next} />
+        <SocialAuth
+          mode={mode}
+          next={next}
+          providers={authProviders}
+          authOrigin={authOrigin}
+          browser={browser}
+          showBrowserGuide={error?.toUpperCase() === "DISALLOWED_USERAGENT"}
+          workId={character?.publicWorkId}
+          scene={character?.publicScene}
+          callbackError={error ? authErrorMessage({ code: error }) : undefined}
+        >
+          {mode === "login" ? <LoginForm next={next} /> : <SignupForm next={next} />}
+        </SocialAuth>
+        <p className="text-center text-sm text-muted-foreground">
+          {mode === "login" ? "아른이 처음이신가요?" : "이미 계정이 있나요?"}{" "}
+          <Link replace href={mode === "login" ? signupHref : loginHref} className="inline-flex min-h-11 items-center px-1 font-semibold text-primary underline underline-offset-4">
+            {mode === "login" ? "회원가입" : "로그인"}
+          </Link>
+        </p>
+      </div>
+    </AuthShell>
+  );
+}
+
+async function AuthIntro({ mode, next }: { mode: "login" | "signup" | "consent"; next: string }) {
+  const coupon = couponTarget(next);
+  const [bonus, events] = await Promise.all([
+    mode !== "login" && getSetting("signupBonusEnabled"),
+    coupon === "AREUNXMAS" ? liveEvents() : null,
+  ]);
+  const now = new Date();
+  const gift = events && findEvent("christmas-gift", now, events);
+  const active = gift && christmasCoupon(gift, now);
+  const action = mode === "login" ? "로그인" : "가입";
+  return (
+    <div className="flex flex-col gap-1.5 break-keep">
+      <h1 className="text-2xl font-bold tracking-tight">
+        {mode === "consent" ? "가입 동의 확인" : coupon ? `${action}하고 쿠폰 등록하기` : mode === "login" ? "아른 로그인" : "아른 회원가입"}
+      </h1>
+      {bonus && (
+        <p className="text-sm">
+          신규 가입 시 <strong className="text-primary">{SIGNUP_BONUS.toLocaleString("ko-KR")}{POINT_NAME}</strong>을 바로 드려요. <span className="text-xs text-muted-foreground">({SIGNUP_BONUS_DAYS}일간 사용)</span>
+        </p>
+      )}
+      {coupon && (
+        <div className="rounded-xl bg-muted/60 px-3 py-2.5 text-[13px] leading-relaxed">
+          {active && (
+            <p className="mb-1">
+              <strong>AREUNXMAS · 충전 2배 쿠폰</strong><br />
+              기간 안에 등록하고 처음 충전할 때 충전한 만큼 최대 5만 크라운을 더 드려요.{" "}
+              <Link href="/events/christmas-gift" target="_blank" rel="noreferrer" className="underline underline-offset-2">기간·조건 보기</Link>
+            </p>
+          )}
+          <p className="text-muted-foreground">{action} 후 상점에서 쿠폰을 등록해 주세요.{mailEnabled() && " 쿠폰 등록에는 이메일 인증이 필요해요."}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AuthFormSkeleton() {
+  return (
+    <div className="flex flex-col gap-5" aria-busy>
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <div className="flex flex-col gap-2">
+        <Skeleton className="h-7 w-40" />
+        <Skeleton className="h-4 w-56" />
+      </div>
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <Skeleton className="h-11 w-full rounded-xl" />
+      <Skeleton className="h-11 w-full rounded-xl" />
+    </div>
+  );
+}

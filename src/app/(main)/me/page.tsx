@@ -1,0 +1,112 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { Award, Bell, FileText, ImagePlus, LifeBuoy, Megaphone, MessageCircleMore, MessagesSquare, Settings2, Shield, Ticket, UserPlus, Gift } from "lucide-react";
+import { ResumeRow } from "@/components/home/home-sections";
+import { companyEmail } from "@/components/legal/company";
+import { LogoutButton } from "@/components/me/logout-button";
+import { CreatorTools, LikedCovers, MenuGroup, PersonaChips, ProfileCard, WalletRow, type MeLink } from "@/components/me/me-sections";
+import { Skeleton } from "@/components/ui/skeleton";
+import { findBadge } from "@/lib/badges";
+import { tierInfo } from "@/lib/club-tiers";
+import { gradeInfo } from "@/lib/creator";
+import { DISCORD_INVITE } from "@/lib/feedback/options";
+import { homeSerif } from "@/lib/fonts";
+import { donationsHref, showsCreatorTools } from "@/lib/me-menu";
+import { getWallet } from "@/lib/points";
+import { listLikedCharacters } from "@/lib/queries/characters";
+import { listPersonas } from "@/lib/queries/chats";
+import { countMyWork } from "@/lib/queries/creator";
+import { recentResumes } from "@/lib/queries/home";
+import { requireUser } from "@/lib/session";
+import { cn } from "@/lib/utils";
+
+export const metadata: Metadata = { title: "마이페이지" };
+
+/*
+ * 마이페이지. 하단 메뉴 '마이'로 들어오면 내 것(지갑·최근 대화·관심 캐릭터·페르소나)이 먼저 보이고, 메뉴는 아래 두 묶음에 둔다.
+ * 제작자 묶음(제작 활동·제작자 수익)은 만든 캐릭터·임시 저장·등급·플로린 중 하나라도 있을 때만 보인다 (lib/me-menu.ts).
+ * 기본 프로필·페르소나 관리·콘텐츠/채팅방/세이프티/알림 설정·차단·계정은 '설정'(/settings) 한 줄로 모은다.
+ */
+export default function MePage() {
+  return (
+    <div className={cn(homeSerif.variable, "mx-auto flex w-full max-w-5xl flex-col gap-5 px-[var(--catalog-gutter)] py-6 sm:py-8 lg:gap-6")}>
+      <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">마이페이지</h1>
+      <Suspense fallback={<MeSkeleton />}>
+        <MeContent />
+      </Suspense>
+    </div>
+  );
+}
+
+async function MeContent() {
+  const me = await requireUser("/me");
+  const [wallet, work, resumes, liked, personas] = await Promise.all([
+    getWallet(me.id),
+    countMyWork(me.id),
+    recentResumes(me, 4),
+    listLikedCharacters(me, 12),
+    listPersonas(me.id),
+  ]);
+  const badge = findBadge(me.representativeBadge);
+  const grade = gradeInfo(me.creatorGrade);
+  const gradeLabel = grade.id === "none" ? null : grade.label;
+  const creator = showsCreatorTools({ ...work, grade: me.creatorGrade, stars: me.stars });
+  const support = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || companyEmail();
+
+  const activity: MeLink[] = [
+    { href: "/following", label: "팔로잉", icon: UserPlus },
+    { href: "/ai-image", label: "AI 이미지", icon: ImagePlus },
+    { href: "/badges", label: "활동 배지", icon: Award, value: badge?.emoji },
+    // 제작자는 '제작 활동'에 후원 내역(받은 후원)이 있으므로 여기서는 비제작자(보낸 후원)에게만 둔다
+    ...(creator ? [] : [{ href: donationsHref(false), label: "후원 내역", icon: Gift }]),
+    { href: "/store?tab=rewards", label: "친구 초대·쿠폰", icon: Ticket },
+  ];
+  const help: MeLink[] = [
+    { href: "/notifications", label: "알림함", icon: Bell },
+    { href: "/feedback", label: "피드백함", icon: MessageCircleMore },
+    { href: DISCORD_INVITE, label: "아른 디스코드", icon: MessagesSquare, external: true },
+    { href: "/notices", label: "공지사항", icon: Megaphone },
+    ...(support ? [{ href: `mailto:${support}`, label: "고객센터", icon: LifeBuoy, external: true, value: support }] : []),
+    { href: "/policy/terms", label: "약관 및 정책", icon: FileText },
+    // 세이프티 필터 등 설정 항목은 /settings에 있다 (성인 콘텐츠 숨김 중 세이프티 필터를 빼는 조건도 그쪽에 있다)
+    { href: "/settings", label: "설정", icon: Settings2 },
+    ...(me.role === "admin" ? [{ href: "/admin", label: "관리자", icon: Shield }] : []),
+  ];
+
+  return (
+    <>
+      <ProfileCard me={me} badge={badge ?? null} gradeLabel={gradeLabel} />
+      <WalletRow points={me.points} wallet={wallet} stars={me.stars} showStars={creator} tierLabel={tierInfo(me.clubTier).label} />
+      {creator && <CreatorTools characters={work.characters} gradeLabel={gradeLabel} donationsHref={donationsHref(true)} />}
+
+      <div className="mt-3 flex flex-col gap-10 lg:mt-4 lg:gap-12">
+        <ResumeRow title="최근 대화" items={resumes} />
+        {liked.length > 0 && <LikedCovers items={liked} />}
+        <PersonaChips personas={personas} />
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+          <MenuGroup title="활동" links={activity} />
+          <MenuGroup title="안내 및 설정" links={help} />
+        </div>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between border-t border-border/50 px-1 pt-5">
+        <span className="text-xs text-muted-foreground">아른 v{process.env.NEXT_PUBLIC_APP_VERSION ?? "1.0.0"}</span>
+        <LogoutButton />
+      </div>
+    </>
+  );
+}
+
+function MeSkeleton() {
+  return (
+    <>
+      <Skeleton className="h-32 w-full rounded-2xl sm:h-28" />
+      <div className="grid gap-3 lg:grid-cols-[2fr_1fr]">
+        <Skeleton className="h-32 rounded-2xl" />
+        <Skeleton className="h-20 rounded-2xl lg:h-32" />
+      </div>
+      <Skeleton className="mt-3 h-24 w-full rounded-2xl" />
+      <Skeleton className="h-64 w-full rounded-2xl" />
+    </>
+  );
+}

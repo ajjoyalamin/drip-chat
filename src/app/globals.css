@@ -1,0 +1,281 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-mono: var(--font-geist-mono);
+  /* 대사·캐릭터 이름용 명조. --font-hahmlet은 lib/fonts.ts homeSerif.variable을 건 화면 안에서만 잡힌다 */
+  --font-serif: var(--font-hahmlet), "Noto Serif KR", AppleMyungjo, "Nanum Myeongjo", Batang, serif;
+  --font-heading: var(--font-sans);
+  --color-brand-from: var(--brand-from);
+  --color-brand-to: var(--brand-to);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --radius: 0.75rem;
+  --header-height: 3.5rem;
+  --sidebar-width: 0px;
+  --poster-radius: 0.625rem;
+  --poster-gap: 0.75rem;
+  --catalog-gutter: 1.125rem;
+  --catalog-width: 74.5rem;
+  color-scheme: light;
+  --background: #fffcfa;
+  --foreground: #241f26;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #9a2963;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeaf0;
+  --secondary-foreground: #332c37;
+  --muted: #f5f1f0;
+  --muted-foreground: #645a63;
+  --accent: #f7ebf0;
+  --accent-foreground: #382637;
+  --destructive: #ac2438;
+  --border: #e3dadd;
+  --input: #aaa1ad;
+  --ring: #934574;
+  --brand-from: #a62a69;
+  --brand-to: #7042a6;
+  /* 흰 글자를 얹는 브랜드 버튼 바탕(.bg-brand). 라이트는 글자색 브랜드와 같다. */
+  --brand-fill-from: #a62a69;
+  --brand-fill-to: #7042a6;
+  --chart-1: #a42e6f;
+  --chart-2: #784aa5;
+  --chart-3: #24717f;
+  --chart-4: #916219;
+  --chart-5: #347051;
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+.dark {
+  --background: #1a181c;
+  --foreground: #f4ecee;
+  --card: #211e23;
+  --card-foreground: #f4ecee;
+  --popover: oklch(0.215 0.008 285);
+  --popover-foreground: #f4ecee;
+  --primary: #f396bd;
+  /* 밝은 분홍 바탕에는 짙은 글자를 얹어야 4.5:1을 넘는다(흰 글자는 2.9:1). */
+  --primary-foreground: oklch(0.18 0.012 350);
+  --secondary: oklch(0.255 0.008 285);
+  --secondary-foreground: #f4ecee;
+  --muted: #2a252b;
+  --muted-foreground: #bdb0ba;
+  --accent: #382432;
+  --accent-foreground: #f4ecee;
+  --destructive: oklch(0.66 0.2 22);
+  --border: #3e373e;
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.7 0.19 350 / 60%);
+  --brand-from: oklch(0.72 0.19 350);
+  --brand-to: oklch(0.62 0.21 295);
+  /* 어두운 바탕 위 글자색(--brand-from)은 밝게 두고, 흰 글자를 얹는 버튼 바탕만 짙게 한다(흰 글자 4.8:1 이상). */
+  --brand-fill-from: oklch(0.58 0.2 350);
+  --brand-fill-to: oklch(0.55 0.21 295);
+  --chart-1: #f396bd;
+  --chart-2: oklch(0.62 0.21 295);
+  --chart-3: oklch(0.75 0.14 200);
+  --chart-4: oklch(0.8 0.15 85);
+  --chart-5: oklch(0.7 0.15 150);
+  --sidebar: oklch(0.15 0.006 285);
+  --sidebar-foreground: oklch(0.92 0.004 286);
+  --sidebar-primary: #f396bd;
+  --sidebar-primary-foreground: oklch(0.18 0.012 350);
+  --sidebar-accent: oklch(0.24 0.008 285);
+  --sidebar-accent-foreground: #f4ecee;
+  --sidebar-border: oklch(1 0 0 / 7%);
+  --sidebar-ring: oklch(0.7 0.19 350 / 60%);
+  color-scheme: dark;
+}
+
+@media (width >= 40rem) {
+  :root { --catalog-gutter: 1.5rem; }
+}
+@media (width >= 64rem) {
+  :root { --header-height: 4.375rem; --poster-gap: 1rem; --catalog-gutter: 4vw; }
+}
+
+/* 상태 라벨은 두 테마에서 같은 색 계열을 유지한다. 밝은 배경에는 진한 글자를 쓴다. */
+@layer utilities {
+  .light :is(.text-amber-200, .text-amber-300, .text-amber-400) { color: var(--color-amber-800); }
+  .light :is(.text-emerald-300, .text-emerald-400) { color: var(--color-emerald-800); }
+  .light :is(.text-rose-200, .text-rose-300, .text-rose-400) { color: var(--color-rose-800); }
+  .light :is(.text-sky-200, .text-sky-300, .text-sky-400) { color: var(--color-sky-800); }
+  .light :is(.text-indigo-200, .text-indigo-300) { color: var(--color-indigo-800); }
+  .light .text-violet-300 { color: var(--color-violet-800); }
+  .light .text-pink-300 { color: var(--color-pink-800); }
+  .light .text-red-400 { color: var(--color-red-800); }
+  .light .text-zinc-300 { color: var(--color-zinc-700); }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled), [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@layer components {
+  /* 확대 시에도 메뉴와 상점·알림·계정을 같은 행에 남긴다. */
+  @container appbar (width < 23.75rem) {
+    [data-app-header] .catalog-width { padding-inline: min(1.125rem, 5vw); gap: 4px; }
+    [data-app-header] :is(button, a) { flex-shrink: 0; }
+    [data-app-header] :is(button, a):has(svg) { max-width: 44px; }
+    [data-app-header] a[href="/store"] { max-width: 5rem; min-width: 28px; flex-shrink: 1; }
+    [data-app-header] svg { max-width: 24px; max-height: 24px; }
+    [data-app-header] [data-slot="avatar"] { max-width: 40px; max-height: 40px; }
+  }
+  .catalog-width {
+    width: 100%;
+    max-width: calc(var(--catalog-width) + 2 * var(--catalog-gutter));
+    margin-inline: auto;
+    padding-inline: var(--catalog-gutter);
+  }
+  .poster-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.625rem var(--poster-gap);
+  }
+  .poster-shelf {
+    position: relative;
+    display: flex;
+    gap: var(--poster-gap);
+    scroll-snap-type: x mandatory;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-block: 4px;
+    margin-block: -4px;
+    padding-inline: 4px;
+    margin-inline: -4px;
+    scroll-padding-inline: 4px;
+  }
+  .poster-shelf > * {
+    flex: 0 0 42.3%;
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+  @media (width < 40rem) {
+    .poster-shelf {
+      margin-right: calc(0px - var(--catalog-gutter));
+      padding-right: var(--catalog-gutter);
+    }
+  }
+  @media (width >= 40rem) {
+    .poster-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .poster-shelf > * { flex-basis: calc((100% - 3 * var(--poster-gap)) / 4); }
+  }
+  @media (width >= 64rem) {
+    .poster-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .poster-shelf > * { flex-basis: calc((100% - 5 * var(--poster-gap)) / 6); }
+  }
+  .bg-brand {
+    background-color: var(--brand-fill-from);
+  }
+  .text-brand {
+    background-image: linear-gradient(135deg, var(--brand-from), var(--brand-to));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .work-intro-text,
+    .work-profile-artwork img,
+    .work-profile-artwork :where(:has(> img)) {
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .work-intro-text :where(a[href], summary) {
+      -webkit-touch-callout: default;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+    .work-profile-artwork img {
+      /* 길게 누르기의 대상이 그림 대신 썸네일 버튼이나 그림을 감싼 요소가 된다. */
+      pointer-events: none;
+    }
+  }
+}
+
+@layer base {
+  body {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+}
